@@ -460,6 +460,76 @@ document.addEventListener("click",e=>{ const b=e.target.closest&&e.target.closes
   const pa=document.querySelector(`[data-pa="${mk}"]`); if(pa) pa.classList.toggle("on",D_["PA_"+mk]==="1"); });
 document.addEventListener("input",e=>{ const t=e.target; if(!t.dataset||!t.dataset.uotra) return; const v=t.value.trim(); if(v) D_[t.dataset.uotra]=v; else delete D_[t.dataset.uotra]; save(); });
 function obraPintar(){ document.querySelectorAll(".obraRes").forEach(e=>e.textContent=obraResumen()); }
+/* 2026-12-01-z58 · Obras complementarias: LISTA LIBRE (agregar / quitar). Guarda la lista en Q_OBRAS_LISTA (solo-app) y la traduce a las
+   claves Q_OBRA_* de siempre, así el Word, el motor y NLC-CALC reciben lo mismo que antes: cada obra conocida va a su casilla (cisterna, pozo,
+   piscina, jacuzzi, jardinería, verja, verja frontal) y las demás se juntan en «Otra obra» (una sola = tal cual; varias = P.A. con la suma). */
+const OB_ORDEN=["CISTERNA","POZO","PISCINA","JACUZZI","JARDINERIA","VERJA","VERJAF","OTRA"];
+const OB_ETQ={CISTERNA:"Cisterna",POZO:"Pozo tubular",PISCINA:"Piscina",JACUZZI:"Jacuzzi",JARDINERIA:"Jardinería",VERJA:"Verja",VERJAF:"Verja frontal",OTRA:"Otra obra"};
+const OB_NOMBRES={cisterna:"CISTERNA",pozo:"POZO","pozo tubular":"POZO",piscina:"PISCINA",jacuzzi:"JACUZZI",jardineria:"JARDINERIA",verja:"VERJA","verja frontal":"VERJAF"};
+const OB_SUG=["Cisterna","Pozo tubular","Piscina","Jacuzzi","Jardinería","Verja","Verja frontal","Portón","Cocina externa","Cobertizo"];
+const obSfx=s=>(s==="VERJA"||s==="VERJAF")?"AREA":"MED";
+function obNorm(t){ return String(t||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/\s+/g," ").trim(); }
+function obNum(x){ const v=numNorm(x,false); return (v===""||v==null||isNaN(Number(v)))?null:Number(v); }
+function obLeer(){
+  let a=null; try{ if(D_.Q_OBRAS_LISTA) a=JSON.parse(D_.Q_OBRAS_LISTA); }catch(_){ a=null; }
+  if(!Array.isArray(a)){   /* expediente de antes: se arma la lista con las casillas viejas */
+    a=[]; OB_ORDEN.forEach(s=>{ const q=D_["Q_OBRA_"+s+"_"+obSfx(s)]||"", v=D_["Q_OBRA_"+s+"_VALOR"]||"", d=s==="OTRA"?(D_.Q_OBRA_OTRA_DESC||""):"";
+      if(String(q).trim()||String(v).trim()||String(d).trim()) a.push({n:s==="OTRA"?(d||"Otra obra"):OB_ETQ[s],q:String(q),u:D_["Q_OBRA_"+s+"_UNIDAD"]||"",v:String(v)}); });
+  }
+  return a.filter(r=>r&&typeof r==="object").map(r=>({n:String(r.n||""),q:String(r.q||""),u:String(r.u||""),v:String(r.v||""),ou:!!r.ou}));
+}
+function obPonerSlot(s,r){ const m=obSfx(s), pa=r.u==="P.A.";
+  const k="Q_OBRA_"+s+"_"+m; D_[k]=pa?"1":r.q; D_["Q_OBRA_"+s+"_VALOR"]=r.v; if(r.u) D_["Q_OBRA_"+s+"_UNIDAD"]=r.u; if(pa) D_["PA_"+k]="1";
+  if(s==="OTRA") D_.Q_OBRA_OTRA_DESC=r.n; }
+function obSync(a){
+  D_.Q_OBRAS_LISTA=JSON.stringify(a);
+  const hayF=clavesDe(D_.TIPO_TASACION,D_.N_FINCA_MEJORAS).has("Q_OBRA_VERJAF_AREA");
+  OB_ORDEN.forEach(s=>{ const m=obSfx(s); ["_"+m,"_VALOR","_UNIDAD","_UNIDAD_OTRA"].forEach(x=>{ delete D_["Q_OBRA_"+s+x]; }); delete D_["PA_Q_OBRA_"+s+"_"+m]; });
+  delete D_.Q_OBRA_OTRA_DESC;
+  const usados={}, extras=[];
+  a.forEach(r=>{ if(!(r.n.trim()||r.q.trim()||r.v.trim())) return; let s=OB_NOMBRES[obNorm(r.n)]||null; if(s==="VERJAF"&&!hayF) s=null;
+    if(s&&!usados[s]){ usados[s]=1; obPonerSlot(s,r); } else extras.push(r); });
+  if(extras.length===1) obPonerSlot("OTRA",{n:extras[0].n.trim()||"Otra obra",q:extras[0].q,u:extras[0].u,v:extras[0].v});
+  else if(extras.length>1){ let t=0; extras.forEach(r=>{ const q=obNum(r.q), v=obNum(r.v); if(q!=null&&v!=null) t+=q*v; });
+    obPonerSlot("OTRA",{n:extras.map(r=>r.n.trim()||"Obra").join("; "),q:"1",u:"P.A.",v:t>0?String(Math.round(t*100)/100):""}); }
+  save(); obPintarTotal();
+}
+function obTotal(a){ let t=0,n=0; a.forEach(r=>{ const q=obNum(r.q), v=obNum(r.v); if(q!=null&&v!=null){ t+=q*v; n++; } }); return {t,n}; }
+function obPintarTotal(){ const a=obLeer(), r=obTotal(a), e=document.getElementById("obTotal"); if(e) e.textContent=r.n?("Obras con cantidad y valor: "+r.n+" de "+a.length+" · Total RD$ "+Math.round(r.t).toLocaleString("en-US")+" (referencia; el total oficial lo calcula el Word)"):"Agrega solo las obras que existan, con su cantidad y valor.";
+  document.querySelectorAll("#obLista [data-obsub]").forEach(el=>{ const row=a[+el.dataset.obsub]; if(!row) return; const q=obNum(row.q), v=obNum(row.v); el.textContent=(q!=null&&v!=null)?("Subtotal RD$ "+Math.round(q*v).toLocaleString("en-US")):"Falta cantidad o valor"; }); }
+function obFilaHTML(r,i){ const otra=(!!r.u&&!OBRA_UNI.includes(r.u))||r.ou, q=obNum(r.q), v=obNum(r.v);
+  return `<div class="obFila" data-obi="${i}" style="border:2px solid var(--borde);border-radius:12px;padding:12px;margin:0 0 12px">
+<div style="display:flex;gap:8px;align-items:flex-end"><div style="flex:1;min-width:0"><label for="obn_${i}">Nombre de la obra</label><input type="text" id="obn_${i}" data-ob="n" value="${esc(r.n)}" placeholder="Ej. Cocina externa" autocomplete="off"></div>
+<button type="button" class="chip" data-obq="${i}" aria-label="Quitar esta obra" title="Quitar esta obra" style="flex:none;width:52px;min-height:52px;font-weight:bold">✕</button></div>
+<div style="display:flex;gap:8px;margin-top:8px"><div style="flex:1;min-width:0"><label for="obc_${i}">Cantidad</label><input type="text" inputmode="decimal" id="obc_${i}" data-ob="q" value="${esc(r.q)}" placeholder="0.00" autocomplete="off"></div>
+<div style="flex:1;min-width:0"><label for="obv_${i}">Valor unitario (RD$)</label><input type="text" inputmode="decimal" id="obv_${i}" data-ob="v" value="${esc(r.v)}" placeholder="0.00" autocomplete="off"></div></div>
+<div class="hint" style="margin:8px 0 2px">Unidad de la cantidad (si no eliges, el Word usa la de siempre):</div>
+<div class="chips" style="flex-wrap:wrap">${OBRA_UNI.map(x=>`<button type="button" class="chip${r.u===x?" on":""}" data-obu="${i}" data-u="${esc(x)}">${esc(x)}</button>`).join("")}<button type="button" class="chip${otra?" on":""}" data-obu="${i}" data-u="__otra">Otra…</button></div>
+<input type="text" id="obo_${i}" data-ob="u" class="obOtraU" placeholder="Escribe la unidad (ej. kg, qq, tarea)" maxlength="20" autocomplete="off" value="${esc(otra?r.u:"")}"${otra?"":" hidden"} style="margin-top:6px">
+<div class="hint" style="margin-top:8px"><b data-obsub="${i}">${(q!=null&&v!=null)?("Subtotal RD$ "+Math.round(q*v).toLocaleString("en-US")):"Falta cantidad o valor"}</b></div></div>`; }
+function obHTML(){ const a=obLeer(), usados=new Set(a.map(r=>obNorm(r.n)));
+  return `<div class="hint obraAviso" style="border:1.5px solid #b45309;border-radius:10px;padding:10px 12px;margin-bottom:10px;font-weight:600">Agrega solo las obras que existen; toca ✕ para quitar una. Salen en el Word de la plantilla oficial mejorada.</div>
+<div id="obLista">${a.length?a.map(obFilaHTML).join(""):`<div class="hint" id="obVacio">Aún no hay obras. Toca «+ Agregar obra» o elige una sugerida.</div>`}</div>
+<button type="button" class="cvbtn" id="obAgregar">+ Agregar obra</button>
+<div class="hint" style="margin:12px 0 4px">Sugeridas (toca para agregar):</div>
+<div class="chips" id="obSug" style="flex-wrap:wrap">${OB_SUG.filter(x=>!usados.has(obNorm(x))).map(x=>`<button type="button" class="chip" data-obs="${esc(x)}">+ ${esc(x)}</button>`).join("")}</div>
+<div class="hint" id="obTotal" style="margin-top:12px"></div>`; }
+function obRepintar(){ const c=document.getElementById("obLista"); if(!c) return; const a=obLeer(); c.innerHTML=a.length?a.map(obFilaHTML).join(""):`<div class="hint" id="obVacio">Aún no hay obras. Toca «+ Agregar obra» o elige una sugerida.</div>`;
+  const usados=new Set(a.map(r=>obNorm(r.n))), sg=document.getElementById("obSug"); if(sg) sg.innerHTML=OB_SUG.filter(x=>!usados.has(obNorm(x))).map(x=>`<button type="button" class="chip" data-obs="${esc(x)}">+ ${esc(x)}</button>`).join(""); obPintarTotal(); }
+function obAgregar(nombre){ const a=obLeer(); a.push({n:nombre||"",q:"",u:"",v:"",ou:false}); obSync(a); obRepintar(); const i=a.length-1, el=document.getElementById(nombre?"obc_"+i:"obn_"+i); if(el) try{ el.focus(); el.scrollIntoView({block:"center"}); }catch(_){} }
+document.addEventListener("click",e=>{ const t=e.target&&e.target.closest?e.target.closest("#obAgregar,[data-obq],[data-obu],[data-obs]"):null; if(!t) return;
+  if(t.id==="obAgregar"){ obAgregar(""); return; }
+  if(t.dataset.obs!=null){ obAgregar(t.dataset.obs); return; }
+  const a=obLeer();
+  if(t.dataset.obq!=null){ const i=+t.dataset.obq, r=a[i]; if(!r) return; if((r.n.trim()||r.q.trim()||r.v.trim())&&!confirm("¿Quitar «"+(r.n.trim()||"esta obra")+"»?")) return; a.splice(i,1); obSync(a); obRepintar(); return; }
+  if(t.dataset.obu!=null){ const i=+t.dataset.obu, r=a[i], u=t.dataset.u; if(!r) return;
+    if(u==="__otra"){ const inp=document.getElementById("obo_"+i); const abre=inp.hidden; if(abre){ r.ou=true; if(OBRA_UNI.includes(r.u)) r.u=""; } else { r.ou=false; if(!OBRA_UNI.includes(r.u)) r.u=""; }
+      obSync(a); obRepintar(); if(abre){ const x=document.getElementById("obo_"+i); if(x) x.focus(); } return; }
+    if(r.u===u){ r.u=""; } else { r.u=u; r.ou=false; if(u==="P.A.") r.q="1"; }
+    obSync(a); obRepintar(); } });
+document.addEventListener("input",e=>{ const el=e.target; if(!el||!el.dataset||!el.dataset.ob) return; const f=el.closest("[data-obi]"); if(!f) return; const a=obLeer(), r=a[+f.dataset.obi]; if(!r) return;
+  r[el.dataset.ob]=el.value; if(el.dataset.ob==="u") r.ou=true; obSync(a); });
+
 document.addEventListener("click",e=>{ const b=e.target.closest&&e.target.closest("[data-pa]"); if(!b) return; const k=b.dataset.pa, inp=document.getElementById("f_"+k); const on=D_["PA_"+k]==="1";
   const uk=k.replace(/_(MED|AREA)$/,"_UNIDAD");
   if(on){ delete D_["PA_"+k]; if(D_[uk]==="P.A.") delete D_[uk]; b.classList.remove("on"); } else { D_["PA_"+k]="1"; D_[k]="1"; D_[uk]="P.A."; if(inp) inp.value="1"; b.classList.add("on"); }
@@ -532,7 +602,7 @@ document.addEventListener("DOMContentLoaded",temaPintar); setTimeout(temaPintar,
 let D_={}, fotos={}, paso=0;
 /* Arranque: si el expediente anterior ya quedó guardado en la cola (nlc_done=1), se empieza uno limpio.
    Una versión nueva de la app NO borra nada: solo se anota la versión (las opciones que ya no existan no se envían). */
-const APP_VER="2026-11-29-z57"; try{ const _vp=document.getElementById("verPill"); if(_vp) _vp.textContent="v "+APP_VER; }catch(e){}
+const APP_VER="2026-12-01-z58"; try{ const _vp=document.getElementById("verPill"); if(_vp) _vp.textContent="v "+APP_VER; }catch(e){}
 const APRB=aprbLeer(); try{ if(!APRB&&localStorage.getItem("nlc_done")==="1"){ localStorage.removeItem("nlc_form"); localStorage.removeItem("nlc_canvas"); localStorage.removeItem("nlc_paso"); localStorage.removeItem("nlc_done"); localStorage.removeItem("nlc_z7_nom"); try{indexedDB.deleteDatabase("nlc_fotos")}catch(e){} } localStorage.setItem("nlc_ver",APP_VER); }catch(e){}
 try{ if(navigator.storage&&navigator.storage.persist) navigator.storage.persist(); }catch(e){}   /* pide al telefono que no borre los datos guardados */
 let vista=null;
@@ -1181,7 +1251,8 @@ function campo(f){
   if(f[0]==="Q_ACC_NO_TIENE") return accHTML();
   if(f[0]==="Q_ACC_SI_TIENE") return "";
   if(f[0]==="Q_REV_01_ESTADO"){ return `<div class="hint">Todo arranca en su respuesta normal: «Sí» en funcionamiento, «Bueno» en estados, «No» en indicadores y fugas (lo que no toques se toma así). Toca solo lo que no esté bien: «No» si algo no funciona, «Sí» si el indicador enciende o hay fuga, o un estado distinto de Bueno. «No aplica» está en el reloj y «No tiene» en limpiaparabrisas trasero y techo corredizo, por si el vehículo no lo trae. Volver a tocar lo elegido regresa a lo normal.</div><button type="button" class="cvbtn alt" id="revTodoB">Todo normal (funciona, Bueno, sin alerta ni fuga)</button>`+campo0(f); }
-  if(f[0]==="Q_OBRA_CISTERNA_MED") return `<div class="hint obraAviso" style="border:1.5px solid #b45309;border-radius:10px;padding:10px 12px;margin-bottom:10px;font-weight:600">Estas obras salen en el Word de la plantilla oficial mejorada.</div>`+campo0(f)+`<div class="chips"><button type="button" class="chip${D_["PA_"+f[0]]==="1"?" on":""}" data-pa="${f[0]}">P.A. (precio global: cantidad 1)</button></div>`+obraUniHTML(f[0]);
+  if(f[0]==="Q_OBRA_CISTERNA_MED"){ setTimeout(obPintarTotal,0); return obHTML(); }   /* z58: lista libre */
+  if(/^Q_OBRA_/.test(f[0])) return "";   /* z58: las casillas fijas ya no se pintan; la lista las llena */
   if(/^Q_OBRA_[A-Z]+_(MED|AREA)$/.test(f[0])) return campo0(f)+`<div class="chips"><button type="button" class="chip${D_["PA_"+f[0]]==="1"?" on":""}" data-pa="${f[0]}">P.A. (precio global: cantidad 1)</button></div>`+obraUniHTML(f[0]);
   if(f[0]==="Q_OBRA_OTRA_VALOR") return campo0(f)+`<div class="hint obraRes">${obraResumen()}</div>`;
   if(f[0]==="Q_APT_COMP_FECHA_CONSULTA"||f[0]==="Q_VEH_REG_FECHA_CONSULTA") return `<button type="button" class="cvbtn alt" data-impweb="${f[0]==="Q_APT_COMP_FECHA_CONSULTA"?"APT":"VEH"}" style="margin:6px 0 12px">📥 Importar comparables web (archivo .json)</button><div class="hint">Elige el archivo COMPWEB_… que dejó la sesión de comparables (carpeta Comparables_web). Se llenan solos los comparables; los revisas y corriges aquí.</div>`+campo0(f);
