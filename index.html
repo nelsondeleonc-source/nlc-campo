@@ -308,6 +308,21 @@ details.envb summary{font-weight:700;font-size:14px;cursor:pointer;color:var(--i
 details.envb .msg{margin-top:4px}
 #envDiag{white-space:pre-line;font-size:13px;color:var(--ink);margin:6px 0;overflow-wrap:anywhere}
 .ubicauto{color:#5f7d00;font-weight:600}
+/* 2026-12-23-z62 · recorrido de fotos */
+.recc{flex:1;display:flex;flex-direction:column;gap:10px;min-height:0;overflow:auto}
+.recc .z61p,.recc h3{margin:0}
+.recc h3{font-size:26px;line-height:1.15}
+.recv{flex:1 1 180px;min-height:140px;display:grid;place-items:center;border-radius:12px;background:var(--field);overflow:hidden;color:var(--muted);font-size:16px;text-align:center}
+.recv img{width:100%;height:100%;object-fit:contain;min-height:0}
+.recm{margin:0;font-size:16px;font-weight:700}
+.recm.bien{color:var(--accd)}
+.recm.mal{padding:9px 11px;border-radius:9px;background:#ffc44d;color:#16181a}
+.recb,.recx{flex:none;min-height:54px;border-radius:12px;border:1.5px solid var(--line);background:transparent;color:var(--ink);font:inherit;font-size:17px;font-weight:700;cursor:pointer}
+.recb.pri{min-height:72px;background:var(--acc);border-color:var(--acc);color:#15181b;font-size:20px}
+.recx{min-height:44px;border:0;font-size:15px;color:var(--muted)}
+.recb:disabled,.recx:disabled,#z61s .z61n button:disabled{opacity:.4}
+.recc .z61n{padding-top:0;flex:none}
+.cam{flex:none;width:44px;height:44px;border-radius:9px;border:1.5px solid var(--accd);background:transparent;font-size:20px;line-height:1;cursor:pointer;padding:0}
 /* 2026-12-23-z61 · fotos dudosas, ventana de revisión, buscador y modo sol */
 .th.mala img{outline:3px solid #e08a00;border-radius:8px}
 .calb{position:absolute;left:3px;top:3px;z-index:2;font-size:15px;line-height:1;padding:3px;border-radius:6px;background:#ffc44d;color:#16181a;pointer-events:none}
@@ -667,7 +682,7 @@ document.addEventListener("DOMContentLoaded",temaPintar); setTimeout(temaPintar,
 let D_={}, fotos={}, paso=0;
 /* Arranque: si el expediente anterior ya quedó guardado en la cola (nlc_done=1), se empieza uno limpio.
    Una versión nueva de la app NO borra nada: solo se anota la versión (las opciones que ya no existan no se envían). */
-const APP_VER="2026-12-23-z61"; try{ const _vp=document.getElementById("verPill"); if(_vp) _vp.textContent="v "+APP_VER; }catch(e){}
+const APP_VER="2026-12-23-z62"; try{ const _vp=document.getElementById("verPill"); if(_vp) _vp.textContent="v "+APP_VER; }catch(e){}
 const APRB=aprbLeer(); try{ if(!APRB&&localStorage.getItem("nlc_done")==="1"){ localStorage.removeItem("nlc_form"); localStorage.removeItem("nlc_canvas"); localStorage.removeItem("nlc_paso"); localStorage.removeItem("nlc_done"); localStorage.removeItem("nlc_z7_nom"); try{indexedDB.deleteDatabase("nlc_fotos")}catch(e){} } localStorage.setItem("nlc_ver",APP_VER); }catch(e){}
 try{ if(navigator.storage&&navigator.storage.persist) navigator.storage.persist(); }catch(e){}   /* pide al telefono que no borre los datos guardados */
 let vista=null;
@@ -1425,8 +1440,8 @@ async function cargarClasificando(lista){
 document.addEventListener("click",e=>{ const b=e.target.closest&&e.target.closest("#cargaCarpeta"); if(!b) return; const inp=document.createElement("input"); inp.type="file"; inp.multiple=true; inp.accept="image/*,application/pdf"; inp.onchange=()=>cargarClasificando(inp.files||[]); inp.click(); });
 ["dragover","drop"].forEach(ev=>document.addEventListener(ev,e=>{ if(!document.getElementById("cargaCarpeta")) return; const dt=e.dataTransfer; if(!dt||![...(dt.types||[])].includes("Files")) return; e.preventDefault(); if(ev==="drop"){ const card=e.target.closest&&e.target.closest(".foto"); const inp=card&&card.querySelector("input[data-r]"); if(inp){ agregarFotos(inp.dataset.r,[...dt.files].filter(f=>/^image\//.test(f.type)||f.type==="application/pdf")); } else cargarClasificando(dt.files); } }));
 function fotosHTML(){
-  return `<button type="button" class="cvbtn alt" id="cargaCarpeta" style="margin-bottom:6px">📁 Cargar carpeta de fotos (todas a la vez)</button><div class="hint">Elige todas las fotos de la carpeta. Si se llaman Entorno (1).jpg, Titulo.pdf, Fachada (2).jpg… cada una va a su grupo. En la computadora también puedes arrastrar las fotos aquí: sobre un grupo (van a ese grupo) o sobre cualquier parte (se clasifican por el nombre).</div>`+Z7.selectorHTML()+`<div class="msg">Cada foto se guarda con el nombre que lee el botón «Cargar carpeta completa» del Word (ej. Entorno (1).jpg, Titulo (1).jpg). No necesitas renombrar nada. Toca una foto para moverla de lugar o pasarla a otro grupo. Para quitar una foto equivocada, toca la × roja de su miniatura.</div>`+
-  rolesActuales().map(([r,n,p,pdf])=>`<div class="foto" data-mej="${Z7.tipoMej(r)}"><div class="fh">${ICO(ICO_FOTO[r]||"doc")}<div class="fn"><b>${esc(n)}</b></div><span class="cnt" id="ct_${r}">0</span><button type="button" class="bt-all" id="ba_${r}" data-borrar-todas="${r}" hidden aria-label="Borrar todas las fotos de ${esc(n)}" title="Borrar todas las fotos de este grupo">🗑 Borrar todas</button><label class="add" title="Agregar ${pdf?"fotos o PDF":"fotos"}" aria-label="Agregar ${esc(n)}">+<input type="file" accept="${pdf?"image/*,application/pdf":"image/*"}" multiple data-r="${r}"></label></div>${iaFoto(r)}<div class="thumbs" id="th_${r}"></div>${Z7.nombreHTML(r,p)}</div>`).join("");
+  return `<button type="button" class="cvbtn" data-recabrir="" style="margin-bottom:8px;min-height:60px;font-size:17px">📷 Tomar fotos por recorrido</button><button type="button" class="cvbtn alt" id="cargaCarpeta" style="margin-bottom:6px">📁 Cargar carpeta de fotos (todas a la vez)</button><div class="hint">Elige todas las fotos de la carpeta. Si se llaman Entorno (1).jpg, Titulo.pdf, Fachada (2).jpg… cada una va a su grupo. En la computadora también puedes arrastrar las fotos aquí: sobre un grupo (van a ese grupo) o sobre cualquier parte (se clasifican por el nombre).</div>`+Z7.selectorHTML()+`<div class="msg">Cada foto se guarda con el nombre que lee el botón «Cargar carpeta completa» del Word (ej. Entorno (1).jpg, Titulo (1).jpg). No necesitas renombrar nada. Toca una foto para moverla de lugar o pasarla a otro grupo. Para quitar una foto equivocada, toca la × roja de su miniatura.</div>`+
+  rolesActuales().map(([r,n,p,pdf])=>`<div class="foto" data-mej="${Z7.tipoMej(r)}"><div class="fh">${ICO(ICO_FOTO[r]||"doc")}<div class="fn"><b>${esc(n)}</b></div><span class="cnt" id="ct_${r}">0</span><button type="button" class="bt-all" id="ba_${r}" data-borrar-todas="${r}" hidden aria-label="Borrar todas las fotos de ${esc(n)}" title="Borrar todas las fotos de este grupo">🗑 Borrar todas</button>${/^(UBICACION|LOCALIZACION|AEREA)$/.test(r)?"":`<button type="button" class="cam" data-recabrir="${r}" aria-label="Tomar fotos de ${esc(n)}" title="Tomar con la cámara">📷</button>`}<label class="add" title="Agregar ${pdf?"fotos o PDF":"fotos"}" aria-label="Agregar ${esc(n)}">+<input type="file" accept="${pdf?"image/*,application/pdf":"image/*"}" multiple data-r="${r}"></label></div>${iaFoto(r)}<div class="thumbs" id="th_${r}"></div>${Z7.nombreHTML(r,p)}</div>`).join("");
 }
 /* ===== 2026-12-23-z61 (EXPERTA-09, pedido de Lord) · fotos fieles, aviso de foto borrosa u oscura, revisión antes de guardar,
    buscador de preguntas y modo sol ===== */
@@ -1530,6 +1545,46 @@ function z61Buscar(){
 }
 document.addEventListener("click",e=>{ if(e.target.closest&&e.target.closest("[data-z61buscar]")) z61Buscar(); });
 
+/* ===== 2026-12-23-z62 (EXPERTA-09, pedido de Lord) · recorrido de fotos con la cámara del teléfono y envío con la app cerrada ===== */
+/* Usa la cámara del propio teléfono (capture): conserva su contraluz y su calidad. Cada foto entra por agregarFotos, igual que con «+». */
+let _rec=null;
+const recRoles=()=>rolesActuales().filter(x=>!/^(UBICACION|LOCALIZACION|AEREA)$/.test(x[0]));
+const recNom=x=>String(x[1]).replace(/\s*\(.*$/,"");
+function recAbrir(r){ const R=recRoles(); if(!R.length) return; let i=r?R.findIndex(x=>x[0]===r):R.findIndex(x=>!(fotos[x[0]]||[]).length); if(i<0) i=0;
+  _rec={i,url:null,prep:false};
+  const bg=z61Abrir('<div id="recC" class="recc"></div><input type="file" id="recIn" accept="image/*" capture="environment" hidden>',()=>{ recUrl(null); _rec=null; if(vista!=="cola"&&ruta()[paso]==="FOTOS") rolesActuales().forEach(x=>pintar(x[0])); });
+  bg.addEventListener("click",recClick); document.getElementById("recIn").addEventListener("change",recFoto); recPintar(); }
+function recUrl(f){ if(_rec&&_rec.url){ try{URL.revokeObjectURL(_rec.url)}catch(e){} _rec.url=null; } if(f&&_rec) _rec.url=URL.createObjectURL(f); return _rec&&_rec.url; }
+function recPintar(){ const c=document.getElementById("recC"); if(!c||!_rec) return; const R=recRoles(), x=R[_rec.i], L=fotos[x[0]]||[], u=L[L.length-1], ult=_rec.i===R.length-1, esImg=u&&/^image\//.test(u.type);
+  const tot=R.reduce((a,y)=>a+(fotos[y[0]]||[]).length,0), url=recUrl(esImg?u:null), dis=_rec.prep?" disabled":"";
+  c.innerHTML=`<p class="z61p">Grupo ${_rec.i+1} de ${R.length} · ${tot} foto${tot===1?"":"s"} en total</p><h3 id="z61t">${esc(recNom(x))}</h3>`+
+    `<div class="recv">${_rec.prep?"<span>⏳ Preparando la foto…</span>":url?`<img src="${url}" alt="Última foto de ${esc(recNom(x))}">`:u?"<span>📄 PDF</span>":"<span>Todavía no hay fotos de este grupo</span>"}</div>`+
+    (_rec.prep||!u?`<p class="recm">${L.length} foto${L.length===1?"":"s"}</p>`:u._cal?`<p class="recm mal">⚠ Parece ${esc(u._cal)}. Repítela.</p>`:`<p class="recm bien">✔ Se ve bien · ${L.length} foto${L.length===1?"":"s"}</p>`)+
+    (u&&!_rec.prep?`<button type="button" class="recb${u._cal?" pri":""}" data-rec="rep">↺ Repetir la última</button>`:"")+
+    `<button type="button" class="recb${u&&u._cal?"":" pri"}" data-rec="foto"${dis}>📷 ${L.length?"Otra foto":"Tomar foto"}</button>`+
+    `<div class="z61n"><button type="button" data-rec="ant"${_rec.i&&!_rec.prep?"":" disabled"}>◀ Anterior</button><button type="button" data-rec="${ult?"fin":"sig"}"${dis}>${ult?"Terminar":esc(recNom(R[_rec.i+1]))+" ▶"}</button></div>`+
+    (ult?"":`<button type="button" class="recx" data-rec="fin"${dis}>Terminar el recorrido</button>`); }
+function recClick(e){ const b=e.target.closest("button[data-rec]"); if(!b||b.disabled||!_rec||_rec.prep) return; const a=b.dataset.rec;
+  if(a==="ant") _rec.i--; else if(a==="sig") _rec.i++; else if(a==="fin"){ z61Cerrar(); return; }
+  else { _rec.rep=a==="rep"; const n=document.getElementById("recIn"); n.value=""; n.click(); return; }
+  recPintar(); }
+async function recFoto(e){ const f=e.target.files&&e.target.files[0]; if(!f||!_rec) return; const r=recRoles()[_rec.i][0], rep=_rec.rep, L0=fotos[r]||[], vieja=rep?L0[L0.length-1]:null, antes=L0.length;
+  _rec.prep=true; recPintar();
+  try{ await agregarFotos(r,[f]);
+    /* al repetir, la anterior se quita solo cuando la nueva ya está guardada */
+    const L=fotos[r]||[]; if(vieja&&L.length>antes){ const k=L.indexOf(vieja); if(k>=0){ const nueva=L[L.length-1]; if(vieja._portada) nueva._portada=true; if(vieja._nom) nueva._nom=vieja._nom; L.splice(k,1); if(vieja._id!=null) await fotosBD.borrar(vieja._id); portadaSync(); } }
+  }finally{ if(_rec){ _rec.prep=false; recPintar(); } } }
+document.addEventListener("click",e=>{ const b=e.target.closest&&e.target.closest("[data-recabrir]"); if(b){ e.preventDefault(); recAbrir(b.dataset.recabrir||""); } });
+
+/* Envío con la app cerrada (Android/Chrome): al ocultarse o cerrarse la app con casos pendientes se pide al navegador que despierte a
+   sw.js cuando haya internet. Mientras la app está a la vista, envía ella como siempre. En iPhone no existe y todo sigue igual. */
+async function fondoPedir(){ try{ if(!ENDPOINT||ENVIO_CLAVE.length<24||!("serviceWorker" in navigator)||!("SyncManager" in window)) return false;
+  if(!envCache.some(m=>m.estado==="pendiente"&&m.fatal!==APP_VER)) return false;
+  const g=await navigator.serviceWorker.getRegistration(); if(!g||!g.sync) return false; await g.sync.register("nlc-envio"); return true; }catch(e){ return false; } }
+document.addEventListener("visibilitychange",()=>{ if(document.hidden) fondoPedir(); });
+addEventListener("pagehide",()=>{ fondoPedir(); });
+function fondoAviso(){ const L=envCache.filter(m=>m.fondo===1&&m.estado==="enviado"); if(!L.length) return; L.forEach(m=>{ m.fondo=2; cola.actualizar(m.id,{fondo:2}); }); z61Aviso(L.length===1?"✔ Se envió solo, con la app cerrada":"✔ Se enviaron "+L.length+" casos con la app cerrada"); }
+if("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message",e=>{ if(e.data==="nlc-envio-fondo") envUI().then(()=>{ if(vista==="cola") renderCola(); }); });
 /* ===== 2026-10-27-z29 · franja fija con versión y estado, resumen antes de guardar, avisos suaves ===== */
 document.addEventListener("click",e=>{ const sp=e.target.closest&&e.target.closest("#semaforo button[data-sigpend]"); if(sp){ paso=Number(sp.dataset.sigpend); render(); window.scrollTo(0,0); return; } const b=e.target.closest&&e.target.closest("#semaforo button[data-sem]"); if(!b) return; paso=Number(b.dataset.sem); render(); window.scrollTo(0,0); });
 document.addEventListener("change",()=>{ try{ semaforoPintar(); }catch(e){} });
@@ -2336,7 +2391,7 @@ function envTick(on){
   if(on){ if(!envS.tick) envS.tick=setInterval(()=>{ envPintar(); if(++envS.k%5===0&&!envS.activo) envUI(); },1000); }
   else if(envS.tick){ clearInterval(envS.tick); envS.tick=null; }
 }
-async function envUI(){ try{ envCache=await cola.listar(); }catch(e){} envPintar(); envProgramar(); }
+async function envUI(){ try{ envCache=await cola.listar(); }catch(e){} envPintar(); envProgramar(); if(!document.hidden) fondoAviso(); if(document.hidden) fondoPedir(); }
 /* Programa el próximo intento solo (el más cercano de los pendientes). Los que no tienen arreglo (fatal) esperan a que alguien los toque. */
 function envProgramar(){
   clearTimeout(envS.timer); envS.timer=null;
