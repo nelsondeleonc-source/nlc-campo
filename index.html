@@ -323,6 +323,20 @@ details.envb .msg{margin-top:4px}
 .recb:disabled,.recx:disabled,#z61s .z61n button:disabled{opacity:.4}
 .recc .z61n{padding-top:0;flex:none}
 .cam{flex:none;width:44px;height:44px;border-radius:9px;border:1.5px solid var(--accd);background:transparent;font-size:20px;line-height:1;cursor:pointer;padding:0}
+/* 2026-12-28-z63 · varios títulos */
+.titn .chip{min-width:48px;min-height:48px;justify-content:center;font-weight:700}
+details.tit{border:1.5px solid var(--borde);border-radius:12px;margin:12px 0;overflow:hidden}
+details.tit>summary{display:flex;align-items:center;gap:8px;padding:12px;min-height:52px;cursor:pointer;list-style:none;box-sizing:border-box}
+details.tit>summary::-webkit-details-marker{display:none}
+details.tit>summary::after{content:"▾";margin-left:2px}
+details.tit[open]>summary{border-bottom:1.5px solid var(--borde)}
+details.tit[open]>summary::after{content:"▴"}
+details.tit>summary b{white-space:nowrap}
+details.tit>summary span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.85;font-size:14px}
+details.tit>summary small{white-space:nowrap;font-weight:700;padding:2px 8px;border-radius:99px;border:1.5px solid currentColor}
+details.tit>div{padding:2px 12px 14px}
+.titn select{width:auto;min-width:120px;flex:1;min-height:48px;font-weight:700}
+.titn select.on{border-color:var(--verde-osc);box-shadow:0 0 0 2px var(--acc)}
 /* 2026-12-23-z61 · fotos dudosas, ventana de revisión, buscador y modo sol */
 .th.mala img{outline:3px solid #e08a00;border-radius:8px}
 .calb{position:absolute;left:3px;top:3px;z-index:2;font-size:15px;line-height:1;padding:3px;border-radius:6px;background:#ffc44d;color:#16181a;pointer-events:none}
@@ -479,7 +493,7 @@ const SECC={
  INICIO:{t:"Qué vas a tasar",f:[O("TIPO_TASACION","¿Qué vas a tasar?",["Solar","Terreno preurbanizado","Solar + Mejora con materiales","Apartamento o local","Finca","Vehículo"]),O("Q_PLANTILLA_PRUEBA","Plantilla del Word",["Actual (probada)","Nueva (en prueba)"]),L("Q_NOTAS_CAMPO","Notas del caso")]},   /* z54: botón de plantilla; z48: notas en el paso 1 (está en todas las rutas: no se borra al cambiar de tipo) */
  PERS:{t:"Solicitante, propietario y dirección",f:HOUSE},
  TER:{t:"Terreno y linderos",f:TER},
- LEGAL:{t:"Datos legales del inmueble",f:LEGAL},
+ LEGAL:{t:"Datos legales del inmueble",get f(){ try{ return titLegal(); }catch(e){ return LEGAL; } }},   /* z63: uno o varios títulos */
  SECTOR:{t:"Sector y mercado",f:SECTOR},
  SERV:{t:"Servicios del sector",f:SERVF},
  EDIF:{t:"Edificación",f:EDIF},
@@ -682,7 +696,8 @@ document.addEventListener("DOMContentLoaded",temaPintar); setTimeout(temaPintar,
 let D_={}, fotos={}, paso=0;
 /* Arranque: si el expediente anterior ya quedó guardado en la cola (nlc_done=1), se empieza uno limpio.
    Una versión nueva de la app NO borra nada: solo se anota la versión (las opciones que ya no existan no se envían). */
-const APP_VER="2026-12-23-z62"; try{ const _vp=document.getElementById("verPill"); if(_vp) _vp.textContent="v "+APP_VER; }catch(e){}
+const TIT_MAX=20;   /* z63: máximo de títulos, único sitio donde se fija */
+const APP_VER="2026-12-28-z63"; try{ const _vp=document.getElementById("verPill"); if(_vp) _vp.textContent="v "+APP_VER; }catch(e){}
 const APRB=aprbLeer(); try{ if(!APRB&&localStorage.getItem("nlc_done")==="1"){ localStorage.removeItem("nlc_form"); localStorage.removeItem("nlc_canvas"); localStorage.removeItem("nlc_paso"); localStorage.removeItem("nlc_done"); localStorage.removeItem("nlc_z7_nom"); try{indexedDB.deleteDatabase("nlc_fotos")}catch(e){} } localStorage.setItem("nlc_ver",APP_VER); }catch(e){}
 try{ if(navigator.storage&&navigator.storage.persist) navigator.storage.persist(); }catch(e){}   /* pide al telefono que no borre los datos guardados */
 let vista=null;
@@ -724,7 +739,7 @@ function ruta(){
   if(t==="Finca"){return RUTAS["Finca|"+(D_.N_FINCA_MEJORAS==="Con mejoras"?"Con mejoras":"Sin mejoras")];}
   return RUTAS[t];
 }
-function rolesActuales(){return ROLES_T[tidActual()]||[]}
+function rolesActuales(){return titRoles(ROLES_T[tidActual()]||[])}
 const esDoc=r=>{const x=rolesActuales().find(y=>y[0]===r); return !!(x&&x[3]);};
 
 /* Contrato V1.3 (Estructura_Formulario_NLC_V1_3.json, REV06): etiqueta, tipo, opciones y ejemplo EXACTOS de cada pregunta, por plantilla */
@@ -737,7 +752,7 @@ function rutaDe(t,mej){
   return RUTAS[t];
 }
 function clavesDe(t,mej){const ks=new Set(); rutaDe(t,mej).forEach(id=>SECC[id].f.forEach(f=>{ks.add(f[0]); if(f[2]==="o") ks.add(f[0]+"__OTRO"); if(/^Q_OBRA_[A-Z]+_(MED|AREA)$/.test(f[0])) ks.add(f[0].replace(/_(MED|AREA)$/,"_UNIDAD"));})); return ks;}
-function rolesDe(t,mej){const id=(t==="Solar"||t==="Terreno preurbanizado")?"SOL":(t==="Solar + Mejora"||t==="Solar + Mejora con materiales")?"SM":t==="Apartamento o local"?"APT":t==="Finca"?(mej==="Con mejoras"?"FCM":"FSM"):t==="Vehículo"?"VEH":null; return (ROLES_T[id]||[]).map(r=>r[0]);}
+function rolesDe(t,mej){const id=(t==="Solar"||t==="Terreno preurbanizado")?"SOL":(t==="Solar + Mejora"||t==="Solar + Mejora con materiales")?"SM":t==="Apartamento o local"?"APT":t==="Finca"?(mej==="Con mejoras"?"FCM":"FSM"):t==="Vehículo"?"VEH":null; return (id==="VEH"?ROLES_T[id]:titRoles(ROLES_T[id]||[])).map(r=>r[0]);}
 /* Al cambiar de tipo: avisa antes de borrar lo que no aplica al tipo nuevo */
 function cambiarTipo(k,nuevo){
   const t=k==="TIPO_TASACION"?nuevo:D_.TIPO_TASACION, mej=k==="N_FINCA_MEJORAS"?nuevo:D_.N_FINCA_MEJORAS;
@@ -1267,6 +1282,7 @@ var IA_CASA={}, IA_VEH={};
     "PREINSTALACION_AA","SANITARIA_COLOCACION","CONSERVACION_DESCRIPCION"];
   var MN=["BANOS","DESPENSA","SALIDA_GAS","ELECTRICA_CALIDAD","SALIDAS_TEL_TV","AGUA_POTABLE","TUBERIAS"];
   ["Q_SM_","Q_APT_"].forEach(function(p){ pon(IA_CASA,MF.map(function(m){ return p+m; }),"Fotos/Notas"); pon(IA_CASA,MN.map(function(m){ return p+m; }),"Notas"); });
+  for(let n=1;n<=TIT_MAX;n++){ const q=a=>a.map(x=>"TITULO_"+n+"_"+x); pon(IA_CASA,q(["MATRICULA","LIBRO","FOLIO","FECHA_DE_REGISTRO"]),"Título "+n); pon(IA_CASA,q(["DESIGNACION_CATASTRAL","PARCELA","SUPERFICIE_M_2","LINDERO_NORTE","LINDERO_SUR","LINDERO_ESTE","LINDERO_OESTE"]),"Título/Plano "+n); pon(IA_CASA,q(["DIMENSION_LINDERO_NORTE","DIMENSION_LINDERO_SUR","DIMENSION_LINDERO_ESTE","DIMENSION_LINDERO_OESTE"]),"Plano "+n); }
   pon(IA_VEH,["VEHICULO_MARCA","VEHICULO_MODELO","VEHICULO_VERSION","VEHICULO_TIPO","VEHICULO_CHASIS","VEHICULO_PLACA","VEHICULO_COLOR","VEHICULO_PASAJEROS",
     "VEHICULO_PUERTAS","NUMERO_EJES","MOTOR_CILINDROS","MOTOR_POTENCIA_HP","COMBUSTIBLE","TRACCION","TRANSMISION"],"Matrícula/Fotos");
   pon(IA_VEH,["VEHICULO_ANO","VEHICULO_CARGA_TON","VEHICULO_VOLUMEN","MOTOR_SERIE","MOTOR_CILINDRAJE_CC","MATRICULA_NUMERO","MATRICULA_ESTATUS","MATRICULA_FECHA_EXPEDICION",
@@ -1290,7 +1306,7 @@ var IA_FOTO_VEH={TITULO:"marca, modelo, versión, año, tipo, chasis, placa, col
   TABLERO:"kilometraje y equipamiento", MOTOR:"cilindros y combustible", DETALLES:"estado de gomas"};
 function iaChipTxt(k){ try{ return (tidActual()==="VEH"?IA_VEH:IA_CASA)[k]||""; }catch(e){ return ""; } }
 function iaChip(k){ const t=iaChipTxt(k); return t?`<span class="iachip" title="Si no tienes el dato, déjalo vacío: lo llena la IA">IA · ${esc(t)}</span>`:""; }
-function iaFoto(r){ try{ const tid=tidActual(); const t=tid==="VEH"?IA_FOTO_VEH[r]:((tid==="APT"&&IA_FOTO_APT[r])||IA_FOTO_CASA[r]);
+function iaFoto(r){ try{ r=r.replace(/^(TITULO|PLANO)_\d+$/,"$1"); const tid=tidActual(); const t=tid==="VEH"?IA_FOTO_VEH[r]:((tid==="APT"&&IA_FOTO_APT[r])||IA_FOTO_CASA[r]);
   return t?`<div class="iafoto"><span class="iachip">IA</span> lee esto para llenar: ${esc(t)}.</div>`:""; }catch(e){ return ""; } }
 function iaLeyenda(id,s){ try{ let hay=id==="INICIO"||id==="FOTOS"; if(!hay&&s&&s.f) hay=s.f.some(f=>!!iaChipTxt(f[0])); if(!hay) return "";
   return `<div class="ialey"><span class="iachip">IA</span> = si no tienes el dato, déjalo vacío: lo llena la IA con lo que subas. Si lo llenas tú, la IA no lo cambia.${id==="FOTOS"?(tidActual()==="VEH"?" La IA mira hasta 6 fotos del caso (en vehículos, también hasta 3 documentos): que sean claras y bien encuadradas.":" La IA mira la fachada, el entorno y todas las fotos de interior (cocina y baños incluidos); que sean claras."):""}</div>`; }catch(e){ return ""; } }
@@ -1369,6 +1385,9 @@ function campo(f){
   if(f[0]==="Q_NOTAS_CAMPO") return notasHTML();
   if(f[0]==="Q_ACC_NO_TIENE") return accHTML();
   if(f[0]==="Q_ACC_SI_TIENE") return "";
+  if(f[0]==="TITULOS_CANTIDAD") return titSel();   /* z63 */
+  { const t=titCampo(f); if(t!==null) return t; }
+  if(f[0]==="LINDERO_NORTE"&&titN()>1) return `<div class="msg">Aquí van los linderos del <b>terreno completo</b> (solo el contorno de afuera de los ${titN()} títulos juntos). Los de cada título van en «Datos legales». Si no los sabes, déjalos vacíos.</div>`+campo0(f);
   if(f[0]==="Q_REV_01_ESTADO"){ return `<div class="hint">Todo arranca en su respuesta normal: «Sí» en funcionamiento, «Bueno» en estados, «No» en indicadores y fugas (lo que no toques se toma así). Toca solo lo que no esté bien: «No» si algo no funciona, «Sí» si el indicador enciende o hay fuga, o un estado distinto de Bueno. «No aplica» está en el reloj y «No tiene» en limpiaparabrisas trasero y techo corredizo, por si el vehículo no lo trae. Volver a tocar lo elegido regresa a lo normal.</div><button type="button" class="cvbtn alt" id="revTodoB">Todo normal (funciona, Bueno, sin alerta ni fuga)</button>`+campo0(f); }
   if(f[0]==="Q_OBRA_CISTERNA_MED"){ setTimeout(obPintarTotal,0); return obHTML(); }   /* z58: lista libre */
   if(/^Q_OBRA_/.test(f[0])) return "";   /* z58: las casillas fijas ya no se pintan; la lista las llena */
@@ -1426,7 +1445,8 @@ function campo0(f){
 }
 const Z7=function(){const t=function(){const t=function(t,e,n,o){const a={re:t,orden:e,entera:!!n};return o&&(a.rep=[t,o]),a},e=t('^(TITULO|CERTIFICADO DE TITULO|ACTO DE VENTA)( |$)',10,1),n=t('^(PLANO|MENSURA)( |$)',20,1),o=t('^(DOCUMENTO|FACTURA|CERTIFICADO|CEDULA)( |$)',25,1),a=t('^UBICACION( |$)',30,1),r=t('^LOCALIZACION( |$)',31,1),c=t('^ENTORNO EXTERIOR( |$)',40,0),s=t('^ENTORNO( |$)',41,0),i=t('^FACHADA( |$)',50,0),A=t('^(ACCESO|FRENTE|VIA DE ACCESO)( |$)',51,0),l=t('^INTERIOR( |$)',60,0),O=t('^(DORMITORIO|HABITACION|SALA|COMEDOR|COCINA|BANO|ESCALERA|PASILLO|LAVADO|BALCON|GALERIA)( |$)',61,0),I=t('^(AREAS COMUNES|AREA COMUN|PARQUEO|PARQUEOS|MARQUESINA|PISCINA)( |$)',70,0),E=t('^PATIO Y LINDEROS?( |$)',80,0,'PATIO Y LINDEROS$1'),u=t('^PATIO( |$)',81,0),C=t('^LINDEROS?( |$)',82,0,'LINDEROS$1'),R=t('^TERRAZA( |$)',90,0),T=t('^AZOTEA( |$)',91,0),N=t('^(VISTAS? AEREAS?|FOTOS? AEREAS?|DRON)( |$)',100,0,'VISTAS AEREAS$2'),d={o:[80,81,82],t:'PATIO Y LINDEROS',k:'PATIO Y LINDEROS'},L={o:[30,31],t:'UBICACION Y LOCALIZACION',k:'MAPAS_UBICACION_LOCALIZACION'},m=t('^(TERRENO|INTERIOR DEL TERRENO|COBERTURA|CULTIVOS|VEGETACION|PASTOS)( |$)',60,0),f=t('^INTERIOR$',60,0,'INTERIOR DEL TERRENO'),p={o:[40,41,51],t:'ENTORNO Y ACCESO',k:'ENTORNO Y ACCESO'};return{APT:{rules:[e,n,o,a,r,c,s,i,A,l,O,I,E,u,C,R,T,N],groups:[{o:[40,41,50,51],t:'ENTORNO Y FACHADA',k:'ENTORNO Y FACHADA'},d,L]},SOL:{rules:[e,n,o,a,r,c,s,A,m,f,E,u,C,N],groups:[p,d,L]},FSM:{rules:[e,n,o,a,r,c,s,A,m,f,E,u,C,N,t('^(COBERTURA|VEGETACION|PASTOS?)( |$)',60,0)],groups:[p,d,L]},FCM:{rules:[e,n,o,a,r,c,s,i,A,m,t('^(EDIFICACIONES|INSTALACIONES|MEJORAS PRODUCTIVAS|INFRAESTRUCTURA)( |$)',60,0),l,O,I,E,u,C,R,T,N,t('^(CULTIVOS?|MEJORAS PRODUCTIVAS|COBERTURA VEGETAL|PASTOS?)( |$)',75,0)],groups:[{o:[40,41,50,51],t:'ENTORNO Y ACCESO',k:'ENTORNO Y ACCESO'},d,L]},VEH:{rules:[t('^(MATRICULA|BL|B L|BILL OF LADING)( |$)',10,1),o,t('^(CARROCERIA|EXTERIOR)( |$)',40,0),t('^(CHASIS|VIN|SERIAL)( |$)',30,0),t('^INTERIOR( |$)',50,0),t('^(TABLERO|ODOMETRO|KILOMETRAJE)( |$)',71,0),t('^MOTOR( |$)',70,0),t('^(NEUMATICOS|GOMAS|AROS|MALETERO|BAUL|CARGA|DANOS|DETALLES)( |$)',80,0)],groups:[]}}}();t.SM=t.APT;const e=['','1ER','2DO','3ER','4TO','5TO','6TO','7MO','8VO','9NO','10MO'],n=['','(PRIMER|PRIMERO|1ER|1RO|1)','(SEGUNDO|2DO|2)','(TERCER|TERCERO|3ER|3RO|3)','(CUARTO|4TO|4)','(QUINTO|5TO|5)','(SEXTO|6TO|6)','(SEPTIMO|7MO|7)','(OCTAVO|8VO|8)','(NOVENO|9NO|9)','(DECIMO|10MO|10)'],o='PATIO|LINDERO|LINDEROS|UBICACION|LOCALIZACION|PLANO|TITULO|ENTORNO|FACHADA|INTERIOR|AZOTEA|TERRAZA|CARROCERIA|TABLERO|MOTOR|CHASIS|MATRICULA'.split('|'),a=/^(TITULO|CERTIFICADO DE TITULO|ACTO DE VENTA|PLANO|MENSURA|MATRICULA|BL|DOCUMENTO|FACTURA|CERTIFICADO|UBICACION|LOCALIZACION)( |$)/;function r(t,e){const n=[];for(let e=0;e<=t.length;e++)n[e]=[e];for(let t=0;t<=e.length;t++)n[0][t]=t;for(let o=1;o<=t.length;o++)for(let a=1;a<=e.length;a++){const r=t[o-1]===e[a-1]?0:1;let c=Math.min(n[o-1][a]+1,n[o][a-1]+1,n[o-1][a-1]+r);o>1&&a>1&&t[o-1]===e[a-2]&&t[o-2]===e[a-1]&&(c=Math.min(c,n[o-2][a-2]+1)),n[o][a]=c}return n[t.length][e.length]}function c(t,e){if(e.includes(t))return t;if(t.length<4||t.length>18||/[^A-Z]/.test(t))return t;if(['EXTERIOR','FRONTAL','LATERAL','INTERNA','EXTERNA'].includes(t))return t;let n=99,o='',a=!1;for(const c of e){const e=c.length>=7&&t.length>=7?2:1,s=r(t,c);s<=e&&(s<n?(n=s,o=c,a=!1):s===n&&(a=!0))}return o&&!a?o:t}function s(t){let e=String(t).trim().toUpperCase();const a='ÁÉÍÓÚÜÑ_ ';for(let t=0;t<9;t++)e=e.split(a[t]).join('AEIOUUN  '[t]);e=e.replace(/\s+/g,' ').replace(/^ENTONOR( |$)/,'ENTORNO$1').replace(/^(LOCALZCIION|LOCALZCION|LOCALIZCION|LOCALIZACON|LOCALISACION)( |$)/,'LOCALIZACION$2'),e=e.replace(/\b([0-9]+)(ER|RO|DO|TO|MO|VO|NO)?\s+NIVEL\b/g,'NIVEL $1');for(let t=10;t>=1;t--)e=e.replace(new RegExp('\\b'+n[t]+'\\s+NIVEL\\b','g'),'NIVEL '+t).replace(new RegExp('\\bNIVEL\\s+0*'+t+'\\b','g'),'NIVEL '+t);return function(t){const e=(t=t.replace(/^LOCA( |$)/,'LOCALIZACION$1').replace(/^UBICA( |$)/,'UBICACION$1')).split(' ');return e[0]=c(e[0],o),'PATIO'===e[0]&&e.length>=3&&'Y'===e[1]&&(e[2]=c(e[2],['LINDEROS'])),'PLANO'===e[0]&&e.length>=2&&('CASRASRA'===e[1]&&(e[1]='CATASTRAL'),e[1]=c(e[1],['CATASTRAL'])),'PLANO'===(t=e.join(' '))&&(t='PLANO CATASTRAL'),t.replace(/^PLANO ([0-9]+)( |$)/,'PLANO CATASTRAL $1$2').replace(/^LOCALIZACION Y UBICA( |$)/,'LOCALIZACION Y UBICACION$1').replace(/^UBICACION Y LOCA( |$)/,'UBICACION Y LOCALIZACION$1')}(e.trim())}function i(n,o){const r=t[n],c=(o.match(/\.([^.]+)$/)||['',''])[1].toLowerCase();let i=o.replace(/\.[^.]+$/,'');i=a.test(s(i))?i.replace(/\s*\(([0-9]+)\)\s*$/,' $1').trim():i.replace(/\s*\([0-9]+\)\s*$/,'').trim();let A=s(i);/^(ENTORNO|FACHADA|INTERIOR|PATIO|LINDEROS|CARROCERIA|TABLERO|MOTOR|VISTAS AEREAS) +[0-9]{1,3}$/.test(A)&&(A=A.replace(/\s+[0-9]{1,3}$/,''));let l=A,O=A,I=900,E=!1;for(const t of r.rules){if(900!==I)break;new RegExp(t.re).test(A)&&(I=t.orden,E=t.entera,t.rep&&(l=A.replace(new RegExp(t.rep[0]),t.rep[1]),O=l))}for(const t of r.groups)t.o.includes(I)&&(l=t.t,O=t.k);return 900===I?(l='PENDIENTE - '+i.toUpperCase(),O='PENDIENTE|'+s(i)):l=function(t){let n=t;for(let t=10;t>=1;t--)n=n.replace(new RegExp('\\bNIVEL '+t+'\\b','g'),e[t]+' NIVEL');const o=['TITULO','MATRICULA','UBICACION','LOCALIZACION','CARROCERIA','AEREAS','AEREA','AREAS','AREA','BANO','BANOS','IDENTIFICACION','DISTRIBUCION','VEHICULO','NEUMATICOS'],a=['TÍTULO','MATRÍCULA','UBICACIÓN','LOCALIZACIÓN','CARROCERÍA','AÉREAS','AÉREA','ÁREAS','ÁREA','BAÑO','BAÑOS','IDENTIFICACIÓN','DISTRIBUCIÓN','VEHÍCULO','NEUMÁTICOS'];for(let t=0;t<o.length;t++)n=n.replace(new RegExp('\\b'+o[t]+'\\b','g'),a[t]);return n}(l),'pdf'===c&&(E=!0),{orden:I,titulo:l,clave:O,entera:E}}const A={suave:{b:1.06,c:1.04,s:1.03,amt:.6},normal:{b:1.14,c:1.08,s:1.05,amt:1},fuerte:{b:1.2,c:1.12,s:1.08,amt:1.4}};function l(t,e,n,o){const a=new Uint8ClampedArray(t.length),r=new Uint8ClampedArray(t.length),c=2*o+1;for(let r=0;r<n;r++){const n=r*e*4;for(let r=0;r<3;r++){let s=0;for(let a=-o;a<=o;a++){s+=t[n+4*Math.min(e-1,Math.max(0,a))+r]}for(let i=0;i<e;i++){a[n+4*i+r]=s/c;const A=Math.min(e-1,i+o+1),l=Math.max(0,i-o);s+=t[n+4*A+r]-t[n+4*l+r]}}}for(let t=0;t<e;t++)for(let s=0;s<3;s++){let i=0;for(let r=-o;r<=o;r++){i+=a[4*(Math.min(n-1,Math.max(0,r))*e+t)+s]}for(let A=0;A<n;A++){r[4*(A*e+t)+s]=i/c;const l=Math.min(n-1,A+o+1),O=Math.max(0,A-o);i+=a[4*(l*e+t)+s]-a[4*(O*e+t)+s]}}return r}const O=[['no','Sin retoque (tal cual la cámara)'],['suave','Suave'],['normal','Automático (recomendado)'],['fuerte','Más luz (casa muy oscura)']],I={APT:['Titulo','Plano catastral','Documento','Acto de venta','Ubicacion','Localizacion','Entorno','Fachada','Acceso','Interior','Interior 1er nivel','Interior 2do nivel','Areas comunes','Parqueos','Terraza','Azotea','Patio y linderos','Vistas aereas'],SM:['Titulo','Plano catastral','Documento','Acto de venta','Ubicacion','Localizacion','Entorno','Fachada','Acceso','Interior','Interior 1er nivel','Interior 2do nivel','Interior 3er nivel','Marquesina','Patio y linderos','Terraza','Azotea','Vistas aereas'],SOL:['Titulo','Plano catastral','Documento','Acto de venta','Ubicacion','Localizacion','Entorno','Acceso','Terreno','Patio y linderos','Vistas aereas'],FSM:['Titulo','Plano catastral','Documento','Acto de venta','Ubicacion','Localizacion','Entorno','Acceso','Terreno','Patio y linderos','Vistas aereas'],FCM:['Titulo','Plano catastral','Documento','Acto de venta','Ubicacion','Localizacion','Entorno','Fachada','Acceso','Interior','Edificaciones','Instalaciones','Mejoras productivas','Cultivos','Patio y linderos','Vistas aereas'],VEH:['Matricula','Documento','Chasis','Carroceria','Interior','Tablero','Motor','Detalles']};let E='normal',u=!1,C={},R=!1;try{const t=localStorage.getItem('nlc_z7_mej');('no'===t||A[t])&&(E=t)}catch(t){}try{const t=JSON.parse(localStorage.getItem('nlc_z7_nom')||'{}');t&&'object'==typeof t&&(C=t)}catch(t){C={}}const T=()=>{try{localStorage.setItem('nlc_z7_nom',JSON.stringify(C))}catch(t){}},N=()=>{try{return tidActual()}catch(t){return null}};function d(t){return String(null==t?'':t).replace(/[\\\/:*?"<>|\u0000-\u001f]/g,' ').replace(/\s+/g,' ').replace(/^[\s.]+|[\s.]+$/g,'').slice(0,60)}function L(e){const n=N();if(!n||!t[n])return!0;try{return 900!==i(n,e+'.jpg').orden}catch(t){return!0}}const m=t=>{const e=C[t];return e&&e.n?e:null};function f(t){const e=m(t);return!!e&&(!0===e.conf||L(e.n))}function p(t,e){const n=m(t);return n&&f(t)?n.n:e}function g(t){try{return a.test(s(t))}catch(t){return!1}}function S(t,e,n,o){const a=e.toLowerCase();let r=0,c=0;for(const e of rolesActuales()){const s=p(e[0],e[2]);let i=(fotos[e[0]]||[]).length;o&&e[0]===t&&0===i&&(i=1),s.toLowerCase()===a&&(e[0]===t&&(c=r+n+1),r+=i)}return{idx:c||n+1,total:r||1}}function $(t,e){const n=d(e);n?C[t]={n:n,conf:!1}:delete C[t],T()}function h(t){const e=m(t);e&&(e.conf=!0,T())}function U(){const t=N(),e=[],n=new Set;return rolesActuales().forEach(t=>{const o=t[2].toLowerCase();n.has(o)||(n.add(o),e.push(t[2]))}),(I[t]||[]).forEach(t=>{const o=t.toLowerCase();n.has(o)||(n.add(o),e.push(t))}),e.filter(t=>L(t))}const b=t=>'UBICACION'===t||'LOCALIZACION'===t;function D(t){const e=document.getElementById('z7v_'+t);if(!e)return;const n=rolesActuales().find(e=>e[0]===t);if(!n)return void(e.innerHTML='');const o=n[2],a=m(t);if(a&&!f(t)){const n=U().map(e=>`<button type="button" class="chip" data-z7s="${t}" data-z7nom="${esc(e)}">${esc(e)}</button>`).join('');return void(e.innerHTML=`<div class="msg" style="border-left-color:#b45309;background:#fff4dc;color:#5a3a00;margin:8px 0">⚠ El Word no reconoce «${esc(a.n)}». Mientras no decidas, estas fotos se guardan como «${esc(o)}». Elige un nombre de la lista o usa el tuyo:</div><div class="chips">${n}<button type="button" class="chip on" data-z7c="${t}">Usar «${esc(a.n)}» tal cual</button></div>`)}const r=p(t,o),c=S(t,r,0,!0),s=1===c.total&&(DOC_UNICO.test(r)||g(r))?r+'.jpg':r+' ('+c.idx+').jpg';e.innerHTML=`<div style="font-size:13px;color:var(--suave);margin-top:4px">Saldrá como: <b>${esc(s)}</b></div>`}function M(){rolesActuales().forEach(t=>{D(t[0]);try{pintar(t[0])}catch(t){}})}function v(){const t=document.getElementById('app');t&&(['suave','normal','fuerte','orig'].forEach(e=>t.classList.remove('z7-'+e)),'no'!==E&&t.classList.add('z7-'+E),u&&t.classList.add('z7-orig'))}return function(){try{if(document.getElementById('z7css'))return;const t=document.createElement('style');t.id='z7css';let e='.z7n{margin-top:10px}.z7n label{margin:8px 0 4px;font-size:13px}.z7n input{padding:9px 10px;font-size:15px}.z7v .chips{margin-bottom:4px}';for(const t of[]){const n=A[t],o=(1+(n.b-1)/2).toFixed(3);e+=`#app.z7-${t} .foto[data-mej="foto"] .thumbs img{filter:brightness(${n.b}) contrast(${n.c}) saturate(${n.s})}`,e+=`#app.z7-${t} .foto[data-mej="doc"] .thumbs img{filter:brightness(${o}) contrast(${n.c})}`}e+='#app.z7-orig .thumbs img{filter:none!important}',t.textContent=e,document.head.appendChild(t)}catch(t){}}(),{selectorHTML:function(){return`<div class="card" id="z7sel"><label for="z7mej">Retoque de las fotos</label><select id="z7mej">${O.map(t=>`<option value="${t[0]}"${t[0]===E?' selected':''}>${esc(t[1])}</option>`).join('')}</select><div class="msg" style="margin:10px 0 8px">La app aclara solo lo que está oscuro y no toca lo que ya tiene buena luz. Toca una foto para ver cómo sale en el Word. Los documentos y mapas no cambian de brillo.</div></div>`},nombreHTML:function(t,e){const n=m(t);return`<div class="z7n"><label for="z7n_${t}">Nombre de estas fotos (opcional)</label><input type="text" id="z7n_${t}" data-z7n="${t}" maxlength="60" autocomplete="off" placeholder="${esc(e)}" value="${esc(n?n.n:'')}"><div class="z7v" id="z7v_${t}"></div></div>`},vistaNombre:D,tipoMej:t=>b(t)?'mapa':esDoc(t)?'doc':'foto',enganchar:function(){v(),document.getElementById('z7sel')&&M(),R||(R=!0,document.addEventListener('change',t=>{const e=t.target;if(e&&'z7mej'===e.id){E=e.value;try{localStorage.setItem('nlc_z7_mej',E)}catch(t){}v()}else if(e&&e.dataset&&e.dataset.z7n){$(e.dataset.z7n,e.value);const t=m(e.dataset.z7n);t&&(e.value=t.n),M()}}),document.addEventListener('click',t=>{const e=t.target.closest&&t.target.closest('button');if(e){if('z7orig'===e.id)return u=!u,e.textContent=u?'👁 Ver con mejora':'👁 Ver original',void v();if(e.dataset.z7s){const t=e.dataset.z7s;$(t,e.dataset.z7nom);const n=document.getElementById('z7n_'+t);return n&&(n.value=e.dataset.z7nom),void M()}return e.dataset.z7c?(h(e.dataset.z7c),void M()):void 0}}))},baseEf:p,grupo:S,esDocNombre:g,pendientes:function(){return rolesActuales().filter(t=>{return e=t[0],!!m(e)&&!f(e);var e}).map(t=>t[0])},mejorar:async function(t,e){try{if(b(t))return e;if(!e||'image/jpeg'!==e.type)return e;if(/__pdf\.jpg$/i.test(e.name||''))return e;const o=esDoc(t),r=await createImageBitmap(e,{imageOrientation:'from-image'}),c=r.width,s=r.height,i=document.createElement('canvas');i.width=c,i.height=s;const O=i.getContext('2d',{willReadFrequently:!0});O.drawImage(r,0,0);try{r.close&&r.close()}catch(t){}const I=O.getImageData(0,0,c,s);fotoRetoque(I.data,c,s,E,o),O.putImageData(I,0,0);const u=await new Promise(t=>i.toBlob(t,'image/jpeg',o?.86:.84));if(i.width=i.height=0,!u)return e;let C=u;try{C=await copiarExif(e,u)}catch(t){C=u}return new File([C],e.name,{type:'image/jpeg'})}catch(t){return e}},exportar:()=>JSON.parse(JSON.stringify(C)),_t:{limpio:d,reconoce:L,poner:$,confirmar:h,lista:U,get nivel(){return E},set nivel(t){E=t}}}}();
 function _nn(t){ return String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\.[a-z0-9]+$/,"").replace(/\s*\(\d+\)\s*$/,"").replace(/[_\-]+/g," ").replace(/\s+\d+$/,"").replace(/\s+/g," ").trim(); }
-function rolDeNombre(nombre){ const b=_nn(nombre); if(!b) return null; let mejor=null,len=0;
+function rolDeNombre(nombre){ if(titN()>1){ const m=/^(titulo|plano)(?: catastral)?[ _-]*\(?([1-9]\d?)?\)?(?:\s*\(\d+\))?$/.exec(String(nombre).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\.[a-z0-9]+$/,"").trim()); if(m){ const n=+(m[2]||1); return n<=titN()?rolesActuales().find(x=>x[0]===m[1].toUpperCase()+(n>1?"_"+n:""))||null:null; } }   /* z63 */
+  const b=_nn(nombre); if(!b) return null; let mejor=null,len=0;
   for(const x of rolesActuales()){ const cand=[_nn(x[2]),_nn(String(x[1]).replace(/\(.*$/,""))]; for(const c of cand){ if(c&&(b===c||b.startsWith(c+" ")||c.startsWith(b+" ")&&b.length>=5)&&c.length>len){ mejor=x; len=c.length; } } }
   return mejor; }
 const _nat=(a,b)=>String(a.name).localeCompare(String(b.name),undefined,{numeric:true,sensitivity:"base"});
@@ -1441,7 +1461,7 @@ document.addEventListener("click",e=>{ const b=e.target.closest&&e.target.closes
 ["dragover","drop"].forEach(ev=>document.addEventListener(ev,e=>{ if(!document.getElementById("cargaCarpeta")) return; const dt=e.dataTransfer; if(!dt||![...(dt.types||[])].includes("Files")) return; e.preventDefault(); if(ev==="drop"){ const card=e.target.closest&&e.target.closest(".foto"); const inp=card&&card.querySelector("input[data-r]"); if(inp){ agregarFotos(inp.dataset.r,[...dt.files].filter(f=>/^image\//.test(f.type)||f.type==="application/pdf")); } else cargarClasificando(dt.files); } }));
 function fotosHTML(){
   return `<button type="button" class="cvbtn" data-recabrir="" style="margin-bottom:8px;min-height:60px;font-size:17px">📷 Tomar fotos por recorrido</button><button type="button" class="cvbtn alt" id="cargaCarpeta" style="margin-bottom:6px">📁 Cargar carpeta de fotos (todas a la vez)</button><div class="hint">Elige todas las fotos de la carpeta. Si se llaman Entorno (1).jpg, Titulo.pdf, Fachada (2).jpg… cada una va a su grupo. En la computadora también puedes arrastrar las fotos aquí: sobre un grupo (van a ese grupo) o sobre cualquier parte (se clasifican por el nombre).</div>`+Z7.selectorHTML()+`<div class="msg">Cada foto se guarda con el nombre que lee el botón «Cargar carpeta completa» del Word (ej. Entorno (1).jpg, Titulo (1).jpg). No necesitas renombrar nada. Toca una foto para moverla de lugar o pasarla a otro grupo. Para quitar una foto equivocada, toca la × roja de su miniatura.</div>`+
-  rolesActuales().map(([r,n,p,pdf])=>`<div class="foto" data-mej="${Z7.tipoMej(r)}"><div class="fh">${ICO(ICO_FOTO[r]||"doc")}<div class="fn"><b>${esc(n)}</b></div><span class="cnt" id="ct_${r}">0</span><button type="button" class="bt-all" id="ba_${r}" data-borrar-todas="${r}" hidden aria-label="Borrar todas las fotos de ${esc(n)}" title="Borrar todas las fotos de este grupo">🗑 Borrar todas</button>${/^(UBICACION|LOCALIZACION|AEREA)$/.test(r)?"":`<button type="button" class="cam" data-recabrir="${r}" aria-label="Tomar fotos de ${esc(n)}" title="Tomar con la cámara">📷</button>`}<label class="add" title="Agregar ${pdf?"fotos o PDF":"fotos"}" aria-label="Agregar ${esc(n)}">+<input type="file" accept="${pdf?"image/*,application/pdf":"image/*"}" multiple data-r="${r}"></label></div>${iaFoto(r)}<div class="thumbs" id="th_${r}"></div>${Z7.nombreHTML(r,p)}</div>`).join("");
+  rolesActuales().map(([r,n,p,pdf])=>`<div class="foto" data-mej="${Z7.tipoMej(r)}"><div class="fh">${ICO(ICO_FOTO[r.replace(/_\d+$/,"")]||"doc")}<div class="fn"><b>${esc(n)}</b></div><span class="cnt" id="ct_${r}">0</span><button type="button" class="bt-all" id="ba_${r}" data-borrar-todas="${r}" hidden aria-label="Borrar todas las fotos de ${esc(n)}" title="Borrar todas las fotos de este grupo">🗑 Borrar todas</button>${/^(UBICACION|LOCALIZACION|AEREA)$/.test(r)?"":`<button type="button" class="cam" data-recabrir="${r}" aria-label="Tomar fotos de ${esc(n)}" title="Tomar con la cámara">📷</button>`}<label class="add" title="Agregar ${pdf?"fotos o PDF":"fotos"}" aria-label="Agregar ${esc(n)}">+<input type="file" accept="${pdf?"image/*,application/pdf":"image/*"}" multiple data-r="${r}"></label></div>${iaFoto(r)}<div class="thumbs" id="th_${r}"></div>${titRol(r)?"":Z7.nombreHTML(r,p)}</div>`).join("");
 }
 /* ===== 2026-12-23-z61 (EXPERTA-09, pedido de Lord) · fotos fieles, aviso de foto borrosa u oscura, revisión antes de guardar,
    buscador de preguntas y modo sol ===== */
@@ -1500,21 +1520,22 @@ function z61Aviso(t){ let e=document.getElementById("z61av"); if(!e){ e=document
 function z61Elem(k){ return document.getElementById("f_"+k)||document.querySelector(`[data-chip="${k}"],[data-k="${k}"]`); }
 function z61Ir(sec,k){ irA(sec); if(!k) return;
   const el=sec==="FOTOS"?document.getElementById("th_"+k):(z61Elem(k)||z61Elem(k+"__OTRO")||(Z61_CAJA[k]&&document.querySelector(Z61_CAJA[k]))); if(!el) return;
+  { const dt=el.closest("details"); if(dt) dt.open=true; }
   const caja=el.closest(".foto,.revrow")||el; try{ caja.scrollIntoView({block:"center",behavior:"instant"}); }catch(e){ caja.scrollIntoView(); }
   caja.classList.add("z61hit"); setTimeout(()=>caja.classList.remove("z61hit"),2600);
   if(/^(INPUT|TEXTAREA)$/.test(el.tagName)&&el.type!=="file") try{ el.focus({preventScroll:true}); }catch(e){} }
-const Z61_CAJA={Q_OBRA_CISTERNA_MED:"#obAgregar",Q_ACC_NO_TIENE:"#accg"};
+const Z61_CAJA={TITULOS_CANTIDAD:".titn",Q_OBRA_CISTERNA_MED:"#obAgregar",Q_ACC_NO_TIENE:"#accg"};
 /* Todas las preguntas del tipo elegido: {sec,st,k,l,v,ia} */
 const Z61_FIJOS={Q_OBRA_CISTERNA_MED:"Obras complementarias (verja, cisterna, portón…)",Q_NOTAS_CAMPO:"Notas del caso (dictado o WhatsApp)",Q_ACC_NO_TIENE:"Accesorios del vehículo"};
 function z61Preguntas(){ const out=[]; for(const id of ruta()){ const sec=SECC[id]; if(!sec) continue;
     for(const f of sec.f||[]){ const k=f[0]; if(/__OTRO$/.test(k)) continue; let h=""; try{ h=campo(f); }catch(e){ h="x"; } if(!h) continue;
-      const cd=(CT[tidActual()]||{})[k], l=(Z61_FIJOS[k]||(cd&&cd.l)||f[1]||k).replace(/\s+/g," ").trim(), v=D_[k];
+      const cd=(CT[tidActual()]||{})[k], l=(Z61_FIJOS[k]||(cd&&cd.l)||f[1]||k).replace(/\s+/g," ").trim(), v=k==="TITULOS_CANTIDAD"?titN():D_[k];
       out.push({sec:id,st:sec.t,k,l,v:v==null?"":String(v).trim(),ia:!!iaChipTxt(k)}); } }
   return out; }
 
 /* ---- revisión antes de guardar: datos vacíos, grupos sin foto y fotos dudosas. Devuelve null (guardar) o {sec,k} (ir allí) ---- */
 function revisarAntes(){
-  const vac=z61Preguntas().filter(p=>!p.v&&!/^Q_(REV_|ACC_|VEH_RAPIDO|NOTAS_CAMPO)/.test(p.k)), mios=vac.filter(p=>!p.ia), ia=vac.filter(p=>p.ia);
+  const vac=z61Preguntas().filter(p=>!p.v&&!titOpc(p.k)&&!/^Q_(REV_|ACC_|VEH_RAPIDO|NOTAS_CAMPO)/.test(p.k)), mios=vac.filter(p=>!p.ia), ia=vac.filter(p=>p.ia);
   const roles=ruta().includes("FOTOS")?rolesActuales():[], sin=roles.filter(x=>!(fotos[x[0]]||[]).length), malas=roles.filter(x=>calMalas(x[0]).length);
   const nf=roles.reduce((a,x)=>a+(fotos[x[0]]||[]).length,0);
   if(!vac.length&&!sin.length&&!malas.length) return Promise.resolve(null);
@@ -1585,6 +1606,54 @@ document.addEventListener("visibilitychange",()=>{ if(document.hidden) fondoPedi
 addEventListener("pagehide",()=>{ fondoPedir(); });
 function fondoAviso(){ const L=envCache.filter(m=>m.fondo===1&&m.estado==="enviado"); if(!L.length) return; L.forEach(m=>{ m.fondo=2; cola.actualizar(m.id,{fondo:2}); }); z61Aviso(L.length===1?"✔ Se envió solo, con la app cerrada":"✔ Se enviaron "+L.length+" casos con la app cerrada"); }
 if("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message",e=>{ if(e.data==="nlc-envio-fondo") envUI().then(()=>{ if(vista==="cola") renderCola(); }); });
+/* ===== 2026-12-28-z63 (EXPERTA-09, pedido de Lord) · inmuebles con más de un título (2 a TIT_MAX; Lord, 28-dic 10:41 a. m.: hasta 20) ===== */
+/* Con 1 título todo queda igual que antes. Con 2 o más, «Datos legales» pide cada título por separado y las fotos salen como titulo_n / plano_n.
+   La suma y el resumen los hace el motor. Claves: PLAN_varios_titulos.md (TITULOS_CANTIDAD y TITULO_n_*). */
+const TIT_CHIPS=6, TIT_LAD=[["NORTE","Norte"],["SUR","Sur"],["ESTE","Este"],["OESTE","Oeste"]];
+function titN(){ try{ if(tidActual()==="VEH") return 1; const n=parseInt(D_.TITULOS_CANTIDAD,10); return n>1?Math.min(n,TIT_MAX):1; }catch(e){ return 1; } }
+function titCampos(n){ const p="TITULO_"+n+"_", t="T"+n+" · ", apt=tidActual()==="APT";
+  return [T(p+"DESIGNACION_CATASTRAL",t+"Designación catastral"),T(p+"PARCELA",t+"Parcela o designación anterior (ej. P.No. 201005060_9)"),T(p+"MATRICULA",t+"Matrícula"),T(p+"LIBRO",t+"Libro"),T(p+"FOLIO",t+"Folio"),
+    D(p+"SUPERFICIE_M_2",t+"Superficie del título (m²)"),F(p+"FECHA_DE_REGISTRO",t+"Fecha de registro"),
+    ...(apt?[]:TIT_LAD.flatMap(([k,l])=>[T(p+"LINDERO_"+k,t+l+" — Colindante"),D(p+"DIMENSION_LINDERO_"+k,t+l+" — Medida (m)")])),
+    T(p+"PROPIETARIO",t+"Dueño, solo si es distinto al del caso")]; }
+function titLegal(){ const q=T("TITULOS_CANTIDAD","¿Cuántos títulos tiene el inmueble?"), n=titN(); if(n<2) return [q,...LEGAL];
+  const o=[q,..._pk(INM,["DOCUMENTO_BASE","COORDENADAS"])]; for(let i=1;i<=n;i++) o.push(...titCampos(i)); if(n===TIT_MAX) o.push(L("TITULOS_ADICIONALES","Otros títulos (si hay más de "+TIT_MAX+")")); return o; }
+const TIT_RX=/^TITULO_([1-9]\d?)_(.+)$/, titRol=r=>/^(TITULO|PLANO)(_\d+)?$/.test(r)&&titN()>1, titOpc=k=>k==="TITULOS_CANTIDAD"||k==="TITULOS_ADICIONALES"||/^TITULO_\d+_(PROPIETARIO|PARCELA)$/.test(k);
+const titV=(n,k)=>String(D_["TITULO_"+n+"_"+k]||"").trim();
+function titTiene(n){ return titCampos(n).some(f=>String(D_[f[0]]||"").trim()!==""); }
+function titSuma(){ let s=0,c=0; const n=titN(); for(let i=1;i<=n;i++){ const v=numNorm(titV(i,"SUPERFICIE_M_2"),false); if(v){ s+=Math.round(Number(v)*100); c++; } } return {t:s/100,c,n}; }
+function titCab(n){ const f=titCampos(n).filter(x=>!titOpc(x[0])), ll=f.filter(x=>String(D_[x[0]]||"").trim()!=="").length, d=titV(n,"DESIGNACION_CATASTRAL")||titV(n,"MATRICULA"), s=titV(n,"SUPERFICIE_M_2");
+  return `<b>Título ${n}</b><span>${d?esc(d):"sin llenar"}${s?" · "+esc(kmFmt(s))+" m²":""}</span><small class="${ll===f.length?"v":ll?"a":"r"}">${ll} de ${f.length}</small>`; }
+function titSumaTxt(){ const s=titSuma(); return s.c?`Suma: ${kmFmt(String(s.t))} m²`+(s.c<s.n?` (falta la superficie de ${s.n-s.c} título${s.n-s.c===1?"":"s"})`:` · ${s.n} títulos`):"La superficie total se suma sola con las de cada título."; }
+const _titAb={};
+function titSel(){ const n=titN();
+  return `<label>¿Cuántos títulos tiene el inmueble?</label><div class="chips titn" role="group" aria-label="Cantidad de títulos">${Array.from({length:TIT_CHIPS},(_,i)=>`<button type="button" class="chip${i+1===n?" on":""}" data-titn="${i+1}" aria-pressed="${i+1===n}">${i+1}</button>`).join("")}<select id="titMas" class="${n>TIT_CHIPS?"on":""}" aria-label="Más de ${TIT_CHIPS} títulos"><option value="">${TIT_CHIPS+1} o más…</option>${Array.from({length:TIT_MAX-TIT_CHIPS},(_,i)=>i+TIT_CHIPS+1).map(i=>`<option value="${i}"${i===n?" selected":""}>${i} títulos</option>`).join("")}</select></div>`+
+    (n>1?`<div class="hint open" id="titSuma">${esc(titSumaTxt())}</div><div class="hint open">Toca cada título para abrirlo. Lo que dejes vacío lo intenta llenar la IA con la foto de ese título y su plano (paso de fotos).</div>`+(n===TIT_MAX?`<div class="hint open">¿Hay más de ${TIT_MAX}? Escríbelos al final, en «Otros títulos». Esos no se suman solos.</div>`:""):""); }
+function titCampo(f){ if(f[0]==="TITULOS_ADICIONALES") return campo0(f)+`<div class="hint open">Uno por línea: designación, matrícula y superficie. Ejemplo: T21: 308433816917 · 3000240476 · 1,000.00 m²</div>`; const m=TIT_RX.exec(f[0]); if(!m) return null; const n=+m[1], h=campo0(f), ab=_titAb[n]===undefined?n===1:_titAb[n];
+  return (m[2]==="DESIGNACION_CATASTRAL"?`<details class="tit" data-tit="${n}"${ab?" open":""}><summary>${titCab(n)}</summary><div>`:"")+h+(m[2]==="PROPIETARIO"?"</div></details>":""); }
+document.addEventListener("toggle",e=>{ const d=e.target; if(d&&d.classList&&d.classList.contains("tit")) _titAb[d.dataset.tit]=d.open; },true);
+function titPintar(){ document.querySelectorAll("details.tit").forEach(d=>{ const s=d.querySelector("summary"); if(s) s.innerHTML=titCab(+d.dataset.tit); }); const e=document.getElementById("titSuma"); if(e) e.textContent=titSumaTxt(); }
+["input","change"].forEach(ev=>document.addEventListener(ev,e=>{ const k=e.target&&e.target.dataset&&e.target.dataset.k; if(k&&TIT_RX.test(k)) setTimeout(titPintar,0); }));
+/* Cambiar la cantidad: lo ya escrito pasa al título 1 (y al volver a 1, regresa); antes de quitar un título con datos o fotos se pregunta. */
+function titPoner(nuevo){ const viejo=titN(); if(nuevo===viejo) return; if(_procesando){ alert("Espera a que terminen de prepararse las fotos y vuelve a intentarlo."); return; }
+  const quita=[]; for(let i=nuevo+1;i<=viejo;i++) if(i>1&&(titTiene(i)||(fotos["TITULO_"+i]||[]).length||(fotos["PLANO_"+i]||[]).length)) quita.push(i);
+  const otr=viejo===TIT_MAX&&String(D_.TITULOS_ADICIONALES||"").trim()!=="";
+  if((quita.length||otr)&&!confirm("Se borrarán "+(quita.length?"los datos y las fotos de "+(quita.length===1?"el título ":"los títulos ")+quita.join(", "):"")+(otr?(quita.length?" y ":"")+"lo escrito en «Otros títulos»":"")+".\n\n¿Continuar?")){ const m=document.getElementById("titMas"); if(m) m.value=viejo>TIT_CHIPS?String(viejo):""; return; }
+  if(nuevo<TIT_MAX) delete D_.TITULOS_ADICIONALES;
+  for(let i=Math.max(2,nuevo+1);i<=TIT_MAX;i++){ titCampos(i).forEach(f=>{ delete D_[f[0]]; }); TIT_LAD.forEach(([k])=>{ delete D_["TITULO_"+i+"_LINDERO_"+k]; delete D_["TITULO_"+i+"_DIMENSION_LINDERO_"+k]; }); ["TITULO_","PLANO_"].forEach(p=>{ const r=p+i; if((fotos[r]||[]).length) fotosBD.borrarRol(r); delete fotos[r]; }); delete _titAb[i]; }
+  if(viejo===1){ const pas=(a,b)=>{ if(!titV(1,b)&&D_[a]) D_["TITULO_1_"+b]=D_[a]; }; pas("DESIGNACION_CATASTRAL","DESIGNACION_CATASTRAL"); pas("SUPERFICIE_REGISTRADA_M_2","SUPERFICIE_M_2"); pas("FECHA_DE_REGISTRO","FECHA_DE_REGISTRO");
+    const mt=String(D_.MATRICULA_LIBRO_FOLIO||""); if(mt&&!titV(1,"MATRICULA")){ const l=/libro\s*:?\s*([^;,\s]+)/i.exec(mt), o=/folio\s*:?\s*([^;,\s]+)/i.exec(mt); D_.TITULO_1_MATRICULA=mt.split(/[;,]|\s+libro/i)[0].trim(); if(l) D_.TITULO_1_LIBRO=l[1]; if(o) D_.TITULO_1_FOLIO=o[1]; } }
+  if(nuevo===1){ const vu=(a,v)=>{ if(v) D_[a]=v; }; vu("DESIGNACION_CATASTRAL",titV(1,"DESIGNACION_CATASTRAL")); vu("SUPERFICIE_REGISTRADA_M_2",titV(1,"SUPERFICIE_M_2")); vu("FECHA_DE_REGISTRO",titV(1,"FECHA_DE_REGISTRO"));
+    vu("MATRICULA_LIBRO_FOLIO",[titV(1,"MATRICULA"),titV(1,"LIBRO")&&"Libro: "+titV(1,"LIBRO"),titV(1,"FOLIO")&&"Folio: "+titV(1,"FOLIO")].filter(Boolean).join("; "));
+    TIT_LAD.forEach(([k])=>["LINDERO_","DIMENSION_LINDERO_"].forEach(p=>{ if(!D_[p+k]) vu(p+k,titV(1,p+k)); }));
+    Object.keys(D_).filter(k=>/^TITULO_1_/.test(k)).forEach(k=>{ delete D_[k]; }); delete D_.TITULOS_CANTIDAD; }
+  else D_.TITULOS_CANTIDAD=String(nuevo);
+  portadaSync(); save(); const y=scrollY; render(); scrollTo(0,y); }
+document.addEventListener("click",e=>{ const b=e.target.closest&&e.target.closest("button[data-titn]"); if(b) titPoner(+b.dataset.titn); });
+document.addEventListener("change",e=>{ if(e.target&&e.target.id==="titMas"){ e.stopPropagation(); if(e.target.value) titPoner(+e.target.value); else e.target.value=titN()>TIT_CHIPS?String(titN()):""; } });
+/* Fotos: título 1, plano 1, título 2, plano 2… (el grupo del título 1 es el de siempre, así no se pierde lo ya cargado) */
+function titRoles(R){ const n=titN(); if(n<2) return R; const o=[]; for(let i=1;i<=n;i++){ const s=i>1?"_"+i:""; o.push(_R("TITULO"+s,"Título "+i+" (foto o PDF)","titulo_"+i,1),_R("PLANO"+s,"Plano "+i+" (foto o PDF)","plano_"+i,1)); } return o.concat(R.filter(x=>x[0]!=="TITULO"&&x[0]!=="PLANO")); }
+function titJSON(ans){ const n=titN(); if(n<2) return; ans.TITULOS_CANTIDAD=String(n); for(let i=1;i<=n;i++) titCampos(i).forEach(f=>{ const v=valorMotor(f[0],D_[f[0]]); if(v) ans[f[0]]=v; }); const o=n===TIT_MAX?String(D_.TITULOS_ADICIONALES||"").trim():""; if(o) ans.TITULOS_ADICIONALES=o; }
 /* ===== 2026-10-27-z29 · franja fija con versión y estado, resumen antes de guardar, avisos suaves ===== */
 document.addEventListener("click",e=>{ const sp=e.target.closest&&e.target.closest("#semaforo button[data-sigpend]"); if(sp){ paso=Number(sp.dataset.sigpend); render(); window.scrollTo(0,0); return; } const b=e.target.closest&&e.target.closest("#semaforo button[data-sem]"); if(!b) return; paso=Number(b.dataset.sem); render(); window.scrollTo(0,0); });
 document.addEventListener("change",()=>{ try{ semaforoPintar(); }catch(e){} });
@@ -1605,7 +1674,7 @@ function avisoSuave(k){ const v=D_[k]; if(v==null||String(v).trim()==="") return
 function seccionConteo(id){ const sec=SECC[id]; if(!sec) return null;
   if(id==="FOTOS"){ const n=Object.values(fotos).reduce((a,x)=>a+((x&&x.length)||0),0); return {tot:1,vac:n?0:1}; }
   if(!sec.f||!sec.f.length) return null; let tot=0,vac=0;
-  for(const f of sec.f){ const k=f[0]; if(/__OTRO$/.test(k)||/^Q_(REV_|ACC_|VEH_RAPIDO|NOTAS_CAMPO)/.test(k)) continue;
+  for(const f of sec.f){ const k=f[0]; if(/__OTRO$/.test(k)||/^Q_(REV_|ACC_|VEH_RAPIDO|NOTAS_CAMPO)/.test(k)||titOpc(k)) continue;
     let h=""; try{ h=campo(f); }catch(e){ h="x"; } if(!h) continue; tot++; const v=D_[k]; if(v==null||String(v).trim()==="") vac++; }
   return {tot,vac}; }
 function semaforoPintar(){ const e=document.getElementById("semaforo"); if(!e||vista==="cola") return; const R=ruta(); let h="";
@@ -1616,7 +1685,7 @@ function semaforoPintar(){ const e=document.getElementById("semaforo"); if(!e||v
   e.innerHTML=`<div class="sb">${h}</div><div class="sc"><span><b>${esc(SECC[R[paso]].t)}</b>${hechos?" · "+hechos:""}</span><span class="lg"><span><i style="background:#a3c21f"></i>completa</span><span><i style="background:#d99a1c"></i>a medias</span><span><i style="background:#c9564a"></i>vacía</span></span></div><div class="z61f"><button type="button" class="sp z61b" data-z61buscar aria-label="Buscar una pregunta">🔍 Buscar</button>${sigPend>=0?`<button type="button" class="sp" data-sigpend="${sigPend}">Ir a lo pendiente ▸ ${esc(SECC[R[sigPend]].t)}</button>`:""}</div>`; e.hidden=false; }
 function resumenVacios(){ const out=[]; const R=ruta();
   for(const id of R){ const sec=SECC[id]; if(!sec||!sec.f||!sec.f.length) continue; const fal=[];
-    for(const f of sec.f){ const k=f[0]; if(/__OTRO$/.test(k)||/^Q_(REV_|ACC_|VEH_RAPIDO|NOTAS_CAMPO)/.test(k)) continue;
+    for(const f of sec.f){ const k=f[0]; if(/__OTRO$/.test(k)||/^Q_(REV_|ACC_|VEH_RAPIDO|NOTAS_CAMPO)/.test(k)||titOpc(k)) continue;
       let h=""; try{ h=campo(f); }catch(e){ h="x"; } if(!h) continue;
       const v=D_[k]; if(v!=null&&String(v).trim()!=="") continue;
       const cd=(CT[tidActual()]||{})[k]; fal.push(((cd&&cd.l)||f[1]||k).replace(/\s+/g," ")+(iaChipTxt(k)?" (IA)":"")); }
@@ -1755,7 +1824,7 @@ async function pdfAJpg(f){
 const esPdf=f=>f.type==="application/pdf"||(!f.type&&/\.pdf$/i.test(f.name||""));
 /* Devuelve el archivo listo para el paquete: PDF tal cual; foto -> JPEG derecho con su EXIF; "heic" o null si no se puede usar. */
 /* 2026-10-19-z6 (pedido de Lord 19/10 07:17): fotos normales 1600 px / 0,80; documentos y mapas se quedan en 2000 px / 0,85 (letra pequeña). */
-const ROL_DOC=/^(TITULO|PLANO|DOCUMENTO|MATRICULA|UBICACION|LOCALIZACION)$/;
+const ROL_DOC=/^(TITULO|PLANO|DOCUMENTO|MATRICULA|UBICACION|LOCALIZACION)(_\d+)?$/;
 async function prepararArchivo(f,rol){
   if(esPdf(f)){ const pf=f.type==="application/pdf"?f:new File([f],f.name,{type:"application/pdf"});
     /* 2026-10-18-z2: el PDF se convierte aquí mismo en una imagen de su 1a página (el motor ya no tiene que convertirlo) */
@@ -2001,6 +2070,7 @@ function armarJSON(){
   if(ans.Q_NOTAS_CAMPO) ans.Q_NOTAS_CAMPO=notasCortar(ans.Q_NOTAS_CAMPO,NOTAS_MAX).trim();   /* z48: el receptor rechaza el paquete si pasa de 4,000 */
   { const waDe=(pre)=>{ if(ans[pre+"_WHATSAPP"]) return; const d=String(D_[pre+"_TEL"]||"").replace(/\D/g,""); if(d.length===10) ans[pre+"_WHATSAPP"]="https://wa.me/1"+d; else if(d.length===11&&d[0]==="1") ans[pre+"_WHATSAPP"]="https://wa.me/"+d; };
     if(tid==="APT") for(let n=1;n<=4;n++) waDe("Q_APT_COMP_"+n); else if(clavesDe(D_.TIPO_TASACION,D_.N_FINCA_MEJORAS).has("Q_VEH_REG_COMP_1_WHATSAPP")) for(let n=1;n<=12;n++) waDe("Q_VEH_REG_COMP_"+n); }
+  titJSON(ans);   /* z63 */
   if(tid==="APT"){ for(let n=1;n<=4;n++){ if(String(D_["Q_APT_COMP_"+n+"_UBICACION"]||"").trim()!==""&&!ans["Q_APT_COMP_"+n+"_TIPO"]) ans["Q_APT_COMP_"+n+"_TIPO"]="Oferta"; } }
   return {form_id:MOTOR.form_id,answers:ans};
 }
@@ -2009,7 +2079,8 @@ const EXT_MIME={"application/pdf":"pdf","image/jpeg":"jpg","image/png":"png","im
 function nombreFoto(r,i,f){const x=rolesActuales().find(y=>y[0]===r); const p=x?x[2]:r;
   let ext=EXT_MIME[f.type]; if(!ext){const m=/\.([a-z0-9]+)$/i.exec(f.name||""); ext=m?m[1].toLowerCase():"";}
   if(ext==="jpeg"||ext==="jfif"||ext==="jpe") ext="jpg"; if(ext==="heif") ext="heic";
-  if(!/^(jpg|png|webp|heic|pdf)$/.test(ext)) ext="jpg"; if(f&&f._nom){ const arrN=fotos[r]||[]; let k=0; for(let j=0;j<=i&&j<arrN.length;j++){ if(arrN[j]&&arrN[j]._nom===f._nom) k++; } return `${f._nom} (${k||1}).${ext}`; }
+  if(!/^(jpg|png|webp|heic|pdf)$/.test(ext)) ext="jpg"; if(titRol(r)) return (fotos[r]||[]).length>1?`${p} (${i+1}).${ext}`:`${p}.${ext}`;   /* z63: titulo_2.jpg, plano_2.jpg */
+  if(f&&f._nom){ const arrN=fotos[r]||[]; let k=0; for(let j=0;j<=i&&j<arrN.length;j++){ if(arrN[j]&&arrN[j]._nom===f._nom) k++; } return `${f._nom} (${k||1}).${ext}`; }
   const b=Z7.baseEf(r,p), g=Z7.grupo(r,b,i,false); if(g.total===1&&(DOC_UNICO.test(b)||Z7.esDocNombre(b))) return `${b}.${ext}`; return `${b} (${g.idx}).${ext}`;}
 /* 2026-10-15-g: un documento solo (Titulo, Plano catastral, Documento, Ubicacion, Localizacion, Matricula) va sin número: Titulo.pdf */
 const DOC_UNICO=/^(Titulo|Plano catastral|Documento|Ubicacion|Localizacion|Matricula)$/;  /* 2026-10-15-g: número entre paréntesis, así el Word agrupa la sección */
@@ -2092,7 +2163,7 @@ const marcarListo=()=>{try{localStorage.setItem("nlc_done","1")}catch(e){}};
 const yaGuardado=()=>{try{return localStorage.getItem("nlc_done")==="1"}catch(e){return false}};
 function irA(sec,k){
   const i=ruta().indexOf(sec); paso=i<0?0:i; vista=null; render(); scrollTo(0,0);
-  if(k){ const el=document.getElementById("f_"+k); if(el){ try{el.scrollIntoView({block:"center"})}catch(e){} el.focus({preventScroll:true}); } }
+  if(k){ const el=document.getElementById("f_"+k); if(el){ const dt=el.closest("details"); if(dt) dt.open=true; try{el.scrollIntoView({block:"center"})}catch(e){} el.focus({preventScroll:true}); } }
 }
 function verificarUbicacion(){
   if(ES_OTRO(D_.MUNICIPIO)){   /* z60: municipio escrito a mano */
